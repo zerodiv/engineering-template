@@ -4,3 +4,8 @@ phase: 0
 owner:
 categories: []
 related_projects: []
+# Path or URL to the engineering-template repo this project was instantiated
+# from. Set this when bootstrapping a new project — agents use it to know
+# where to suggest porting scaffold-level improvements back to.
+# See docs/agents/template-sync.md.
+template_source:

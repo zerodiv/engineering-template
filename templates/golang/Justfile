@@ -1,0 +1,88 @@
+# Template Justfile for Go projects built from this template.
+# Bootstrap: copy this file to the project root, replace __PROJECT_NAME__ below,
+# and delete the "service projects only" / commented-example targets that don't apply.
+#
+# Requires: just (https://github.com/casey/just) + Docker Desktop running.
+# Every go/docker command below runs inside a container — no local Go toolchain
+# needed. See docs/agents/containerization.md and docs/agents/golang-standards.md.
+
+# Use cmd.exe on Windows; sh everywhere else.
+set windows-shell := ["cmd.exe", "/c"]
+
+project_name := "__PROJECT_NAME__"
+go_version := "1.22"
+
+_docker_run := "docker run --rm -v " + justfile_directory() + ":/workspace -v " + project_name + "_gomod:/root/go/pkg/mod -v " + project_name + "_gocache:/root/.cache/go-build -w /workspace golang:" + go_version + "-bookworm"
+
+# ── Quality gates ──────────────────────────────────────────────────────────────
+# See docs/agents/quality-requirements.md for when each of these is mandatory.
+
+# run all quality gates: build → lint → test (pre-commit shortcut)
+check: build lint test
+
+# compile all packages
+build:
+    {{_docker_run}} go build ./...
+
+# run all tests with race detector
+test:
+    {{_docker_run}} go test -race ./...
+
+# run go vet
+lint:
+    {{_docker_run}} go vet ./...
+
+# run tests and print per-package coverage summary
+coverage:
+    {{_docker_run}} go test -coverprofile=coverage.out ./...
+    {{_docker_run}} go tool cover -func=coverage.out
+
+# enforce thresholds in .testcoverage.yml (see templates/golang/.testcoverage.yml)
+coverage-check: coverage
+    {{_docker_run}} go run github.com/vladopajic/go-test-coverage/v2@latest --config=./.testcoverage.yml
+
+# ── Per-package targets ────────────────────────────────────────────────────────
+
+# run tests for a single package, e.g.: just test-pkg ./internal/foo
+test-pkg PKG:
+    {{_docker_run}} go test -race -v {{PKG}}
+
+# build + vet + test a single package (quick check-pkg gate)
+check-pkg PKG:
+    {{_docker_run}} go build ./...
+    {{_docker_run}} go vet {{PKG}}
+    {{_docker_run}} go test -race -v {{PKG}}
+
+# show coverage for a single package, e.g.: just coverage-pkg ./internal/foo
+coverage-pkg PKG:
+    {{_docker_run}} go test -coverprofile=coverage.out {{PKG}}
+    {{_docker_run}} go tool cover -func=coverage.out
+
+# ── Maintenance ────────────────────────────────────────────────────────────────
+
+# run go mod tidy
+tidy:
+    {{_docker_run}} go mod tidy
+
+# ── Service projects only (delete if this project ships no deployable service) ─
+
+# run the service via docker compose (requires a docker-compose.yml)
+run:
+    docker compose up --build
+
+# build the production Docker image (requires Dockerfile, see templates/golang/Dockerfile)
+docker-build:
+    docker build -t {{project_name}}:latest .
+
+# ── Examples — uncomment and adapt if this project needs them ──────────────────
+
+# regenerate generated code from a schema (e.g. protobuf)
+# proto:
+#     docker run --rm -v "{{justfile_directory()}}:/workspace" -w /workspace golang:{{go_version}}-bookworm \
+#         sh -c "apt-get update -qq && apt-get install -y -qq protobuf-compiler && \
+#         go install google.golang.org/protobuf/cmd/protoc-gen-go@latest && \
+#         protoc --go_out=gen --go_opt=paths=source_relative -I proto proto/**/*.proto"
+
+# fuzz a target, e.g.: just fuzz ./internal/codec FuzzDecode
+# fuzz PKG FUNC FUZZ_TIME="30s":
+#     {{_docker_run}} go test -fuzz={{FUNC}} -fuzztime={{FUZZ_TIME}} {{PKG}}

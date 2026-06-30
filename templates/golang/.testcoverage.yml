@@ -1,0 +1,33 @@
+# go-test-coverage configuration
+# See: https://github.com/vladopajic/go-test-coverage
+# Bootstrap: copy to the project root as .testcoverage.yml, replace
+# __MODULE_PATH__, and adjust/remove the override and exclude entries to match
+# this project's actual packages. Paired with `just coverage-check`.
+
+profile: coverage.out
+
+threshold:
+  # Minimum coverage for individual files
+  file: 70
+
+  # Minimum coverage for each package
+  package: 80
+
+  # Minimum overall project coverage
+  total: 90
+
+# Override thresholds for specific packages.
+# Example: hold pure data/utility packages with no IO to a higher bar.
+override:
+  - path: ^__MODULE_PATH__/internal/(EXAMPLE_PURE_PKG)
+    threshold: 90
+
+# Exclude packages/files from coverage statistics.
+exclude:
+  paths:
+    # Generated code (e.g. protobuf) — not hand-authored, not our coverage responsibility
+    - ^__MODULE_PATH__/gen/
+    # Entry-point wiring only — no testable logic (see docs/agents/quality-requirements.md rule 6)
+    - cmd/.*/main\.go$
+    # Test helper library — exists to support tests, not to be tested itself
+    - ^__MODULE_PATH__/testutil
