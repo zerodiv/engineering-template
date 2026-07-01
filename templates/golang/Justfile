@@ -14,6 +14,10 @@ go_version := "1.22"
 
 _docker_run := "docker run --rm -v " + justfile_directory() + ":/workspace -v " + project_name + "_gomod:/root/go/pkg/mod -v " + project_name + "_gocache:/root/.cache/go-build -w /workspace golang:" + go_version + "-bookworm"
 
+# List available recipes
+default:
+    @just --list
+
 # ── Quality gates ──────────────────────────────────────────────────────────────
 # See docs/agents/quality-requirements.md for when each of these is mandatory.
 
@@ -63,6 +67,13 @@ coverage-pkg PKG:
 # run go mod tidy
 tidy:
     {{_docker_run}} go mod tidy
+
+# ── CLI projects only (delete if this project ships a deployable service) ──────
+
+# build the binary via Docker and write it to ./bin/__PROJECT_NAME__
+# no local Go toolchain required — output is a Linux binary (matches the container OS)
+bin:
+    {{_docker_run}} go build -o bin/{{project_name}} ./cmd/{{project_name}}
 
 # ── Service projects only (delete if this project ships no deployable service) ─
 
